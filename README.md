@@ -1,251 +1,339 @@
-# cellbender
+# CellBender for TAFFISH
 
-`cellbender` packages [CellBender](https://github.com/broadinstitute/CellBender)
-for TAFFISH.
+`taf-cellbender` 0.5.0-r1 runs the original
+[CellBender v0.5.0](https://github.com/broadinstitute/CellBender/releases/tag/v0.5.0)
+`remove-background` command. It estimates and removes ambient RNA and
+barcode-swapping background from unfiltered droplet count matrices. Start with
+a copy of the raw data and a new writable directory for each sample.
+Use separate output names and keep a backup of any checkpoint you need.
 
-Package identity:
+## Installation and command mode
 
-- name: `cellbender`
-- command: `taf-cellbender`
-- kind: `tool`
-- version: `0.4.0-r1`
-- license: Apache-2.0 for the TAFFISH packaging
-- upstream release: `v0.4.0`
-- image: `ghcr.io/taffish/cellbender:0.4.0-r1`
-- native platforms: `linux/amd64`, `linux/arm64`
+With TAFFISH 0.13.0, once this release is in the index, run
 
-## What This App Packages
+```sh
+taf update
+taf install cellbender 0.5.0-r1
+taf-cellbender-v0.5.0-r1 --version
+```
 
-CellBender removes ambient RNA and barcode-swapping background from raw
-droplet-based single-cell count matrices. This app builds the exact upstream
-`v0.4.0` source tag and exposes its `cellbender remove-background` CLI without
-changing the scientific implementation or its options.
-
-The image contains Python 3.12, PyTorch, Pyro, the numerical/HDF5 stack,
-Jupyter/nbconvert report generation, all upstream input readers, and `loompy`
-for the upstream-advertised Loom path. The upstream requirements omit
-`loompy`, although the Loom loader calls it through AnnData; adding it closes
-that otherwise hidden runtime dependency.
-
-## Scope
-
-This app supports:
-
-- the complete public `cellbender remove-background` option surface;
-- Cell Ranger v2/v3 H5 and MTX, Drop-seq DGE, BD Rhapsody CSV, AnnData H5AD,
-  Loom, and Optimus-style NPZ inputs;
-- CPU execution on both declared platforms;
-- NVIDIA acceleration on native `linux/amd64` with a compatible host runtime;
-- denoised H5 matrices, checkpoints, posterior data, metrics, logs, PDF plots,
-  and the upstream static HTML report.
-
-This app does not provide a desktop GUI, browser service, Cell Ranger, Seurat,
-Scanpy, Cromwell/Terra, cloud credentials, or Google Cloud CLI. Upstream WDL
-files are retained as documentation, but their workflow engine and `gsutil`
-upload boundary remain external.
-
-## Container Contents
-
-- `cellbender`: default upstream command and only official console entry point.
-- `jupyter` / `jupyter-nbconvert`: invoked by CellBender to execute and export
-  the upstream QC report notebook.
-- PyTorch `2.13.0`, Pyro `1.9.1`, NumPy `2.5.2`, SciPy `1.18.0`, Pandas
-  `2.3.3`, AnnData `0.13.2`, PyTables `3.11.1`, Matplotlib `3.11.1`, Numba
-  `0.67.0`, nbconvert `7.17.1`, and Loompy `3.0.8`.
-- `/opt/cellbender/share/doc/cellbender/`: upstream/TAFFISH licenses, upstream
-  README and WDL files, exact dependency constraints, full installed freeze,
-  and source provenance.
-
-Pandas is deliberately capped at `2.3.3`: CellBender `v0.4.0` report code uses
-integer positional indexing that produces a visible notebook traceback under
-Pandas 3.x. The runtime smoke rejects both report tracebacks and missing plots.
-
-The `linux/amd64` image uses PyPI's CUDA-enabled PyTorch distribution and also
-falls back to CPU when `--cuda` is absent. The `linux/arm64` image deliberately
-uses the official PyTorch CPU wheel; current arm64 PyPI resolution would
-otherwise bring in unusable CUDA packages and materially inflate the image.
-
-## Usage
-
-Inspect wrapper and upstream help:
+Check the version of the local alias before following these examples. The
+image is `ghcr.io/taffish/cellbender:0.5.0-r1`. Initial installation and image
+retrieval need access to their respective sources. The packaged CLI can run
+offline once the launcher, image and input are available. It needs no
+separate reference database or pretrained model.
 
 ```sh
 taf-cellbender --help
 taf-cellbender --version
+taf-cellbender -- --help
 taf-cellbender -- --version
 taf-cellbender cellbender remove-background --help
-```
-
-Run on CPU:
-
-```sh
-taf-cellbender cellbender remove-background \
-  --input raw_feature_bc_matrix.h5 \
-  --output sample_cellbender.h5
-```
-
-Run with NVIDIA acceleration on native Linux amd64:
-
-```sh
-TAFFISH_CELLBENDER_GPU=1 taf-cellbender cellbender remove-background \
-  --cuda \
-  --input raw_feature_bc_matrix.h5 \
-  --output sample_cellbender.h5
-```
-
-Both parts are required: `TAFFISH_CELLBENDER_GPU=1` requests the backend GPU
-device, while upstream `--cuda` tells CellBender to use CUDA. The wrapper's
-default `auto` mode passes a GPU only when a native Linux x86_64 host exposes a
-recognizable NVIDIA device. Set `TAFFISH_CELLBENDER_GPU=0` to force CPU-only
-container startup. This variable does not invent GPU support on macOS,
-Windows-hosted Linux containers, arm64, or a host lacking compatible NVIDIA
-drivers and container runtime integration.
-
-Re-export with a new false-positive rate from a retained checkpoint:
-
-```sh
-taf-cellbender cellbender remove-background \
-  --input raw_feature_bc_matrix.h5 \
-  --output sample_fpr_005.h5 \
-  --checkpoint ckpt.tar.gz \
-  --fpr 0.05
-```
-
-CellBender validates the checkpoint workflow hash. Only use
-`--force-use-checkpoint` when you have independently established that the
-checkpoint and input are compatible.
-
-## Command Mode
-
-The container default is `cellbender`, while a non-option first argument that
-names an executable activates TAFFISH automatic command mode, for example:
-
-```sh
+taf-cellbender --compile cellbender remove-background --help
 taf-cellbender python --version
 ```
 
-Use `taf-cellbender -- --version` for an option-leading argument to the default
-command. For an upstream subcommand, make the executable explicit:
-`taf-cellbender cellbender remove-background ...`. A bare
-`taf-cellbender remove-background ...` is interpreted as an executable named
-`remove-background` by automatic command mode and is therefore invalid.
+The first two commands use wrapper metadata. Use `--` before options for
+the default executable. A command word still selects an executable after
+`--`, so include `cellbender` before `remove-background`. Use `--compile`
+to inspect the generated shell command. Core 0.13.0 joins command words as
+shell text. Use trusted arguments and simple file names. To keep a space in
+one value, pass literal quotes through the outer shell, as in
+`--exclude-feature-types '"Antibody Capture"'`. Quoting only once in the
+outer shell loses those quotes before compilation.
 
-## Inputs
+## Run on CPU
 
-| Input | Meaning | Notes |
-| --- | --- | --- |
-| `--input PATH` | Raw, unfiltered droplet count matrix | Prefer the complete Cell Ranger `raw_feature_bc_matrix.h5`, not a filtered matrix. Directory inputs may be Cell Ranger v2/v3 MTX. |
-| `--output FILE.h5` | Main denoised output path | Must end in `.h5`; related output names derive from this stem. |
-| `--checkpoint FILE` | Checkpoint path | Defaults to `ckpt.tar.gz`; retain it to resume or change FPR without retraining. |
-| `--expected-cells N` | Prior expected cell count | Normally auto-estimated in current CellBender; set only when QC indicates the estimate is poor. |
-| `--total-droplets-included N` | Droplets analyzed | Include clear cells plus enough droplets from the empty-droplet plateau; more droplets increase time and memory. |
+Place the input under the working directory or another path visible inside
+the container. Prefer relative paths. The launcher normally mounts the
+working directory and home. Back up inputs and isolate writable mounts.
 
-The input reader accepts Cell Ranger v2/v3 H5 and MTX, gzipped Drop-seq DGE,
-gzipped BD Rhapsody `MolsPerCell_Unfiltered.csv`, H5AD, Loom, and NPZ accompanied
-by `row_index.npy` and `col_index.npy`. Input orientation and metadata are
-normalized by upstream loaders. Always retain the original raw matrix for
-comparison and downstream QC.
+```sh
+taf-cellbender cellbender remove-background --input raw.h5 --output clean.h5
+```
 
-## Output Notes
+CellBender expects empty droplets alongside cells. It reads Cell Ranger
+v2/v3 H5 and MTX directories, Drop-seq DGE text, BD Rhapsody
+`MolsPerCell_Unfiltered.csv`, H5AD, Loom and Optimus sparse NPZ files.
+Plain and gzipped text/CSV inputs use the appropriate filename extension.
+Provide `row_index.npy` (barcodes) and `col_index.npy` (features) with NPZ.
+Cell Ranger v2 directories contain `matrix.mtx`, `genes.tsv` and
+`barcodes.tsv`. For v3, supply `matrix.mtx.gz`, `features.tsv.gz` and
+`barcodes.tsv.gz`. The output parent must already exist.
 
-For `--output sample_cellbender.h5`, a fresh full-model run normally writes:
+Give `remove-background --output` a new, nonempty `.h5` path. Reusing the
+input path can replace the raw matrix even on exit 0. If an empty argument
+reaches CellBender, it can write a hidden `.h5` and `_filtered.h5` in the
+working directory. Avoid apostrophes in the output path. Even with correct
+shell quoting, DuckDB can fail while reading the posterior Parquet file,
+leaving a checkpoint and posterior but no count matrices. Keep the original
+input separate and retry with a simple name in a fresh directory.
 
-| Output | Meaning |
+The defaults include model `full`, 150 epochs, estimator `mckp` and FPR
+0.01. Inspect the inferred priors in the log before considering explicit
+`--expected-cells` and `--total-droplets-included`. Retain a portion of
+the empty-droplet plateau. The following settings exercise a 120-droplet,
+240-feature synthetic matrix with 20 simulated cells. They are intended for
+a short software test.
+
+```sh
+taf-cellbender cellbender remove-background --input raw.h5 --output clean.h5 \
+  --expected-cells 20 --total-droplets-included 80 --low-count-threshold 1 \
+  --epochs 2 --z-dim 4 --z-layers 16 --posterior-batch-size 32 --cpu-threads 1
+```
+
+## Training, memory and reuse
+
+With `--train-only`, a successful training run normally writes the log and
+checkpoint, then exits before estimating the posterior or writing matrices.
+Avoid the exact argument `--checkpoint none`. With a positive number of
+epochs it skips normal training saves. In a fresh directory `--train-only`
+can log a successful save and exit 0 without creating an archive. A full
+run can exit 1 when posterior estimation requires the missing file. With
+`--epochs 0`, initialization can write an archive literally named `none`.
+Use the default `ckpt.tar.gz` or name a real archive. Verify the trusted
+file exists and contains the training state before relying on it.
+
+Keep all matching arguments and remove `--train-only` to finish. In a fresh
+sample directory, run the following commands in order.
+
+```sh
+taf-cellbender cellbender remove-background --input raw.h5 --output clean.h5 \
+  --checkpoint split.tar.gz --backed-mode --dataloader-workers 1 \
+  --estimator-memory-limit 512MB --no-report --train-only
+taf-cellbender cellbender remove-background --input raw.h5 --output clean.h5 \
+  --checkpoint split.tar.gz --backed-mode --dataloader-workers 1 \
+  --estimator-memory-limit 512MB --no-report
+```
+
+Set the memory limit to suit the job. In v0.5.0 the flag applies to the
+posterior sort and selected DuckDB operations. MCKP opens a separate
+connection without forwarding this limit. Its helper uses half the available
+memory by default. Neither the connection setting nor `--cpu-threads`
+limits the entire process. Budget for PyTorch, worker processes, Jupyter,
+mapped arrays, Parquet sorting, checkpoint copies and scratch files. The
+default worker count is zero. `--estimator-multiple-cpu` is still parsed,
+but the streaming MCKP call does not use it to select a parallel branch.
+
+For a full run started with the first CPU command, change FPR by retaining the
+trusted checkpoint in the working directory and using a new output stem.
+
+```sh
+taf-cellbender cellbender remove-background --input raw.h5 --output again.h5 \
+  --checkpoint ckpt.tar.gz --fpr 0.05
+```
+
+- Check for `Checkpoint loaded successfully.` in the new log. Keep the input
+  path and contents, training options, device setting, memory options and
+  report selection consistent. Changes can trigger retraining and replacement
+  of an existing archive. Keep the original archive separately.
+- A matching workflow hash does **not** check input contents. Replacing a
+  matrix under the same file name may reuse an old checkpoint. The mapped
+  arrays under `clean_mmap/cells` and `clean_mmap/empties` can be reused
+  based on their presence alone. Use a new directory, output stem and
+  checkpoint for each different input or incompatible run.
+- Use only checkpoints you trust and whose input and training settings you
+  have independently verified. `--force-use-checkpoint` bypasses the workflow
+  check. Never assume compatibility with an earlier release or a different
+  device. Prefer rerunning from the preserved raw matrix when uncertain.
+
+### ELBO checks and retries
+
+For `remove-background`, either optional test ELBO limit can raise
+`ElboException`. Both are off by default.
+
+- With test data, CellBender normally evaluates every five epochs. From the
+  third test value onward, `--epoch-elbo-fail-fraction` checks a drop from
+  the previous test ELBO relative to the absolute change from the first
+  to the previous test value.
+- `--final-elbo-fail-fraction` checks the last recorded test ELBO against
+  the best. A shortfall can fail if there was no improvement over the first
+  value or if the shortfall exceeds the specified fraction of that gain.
+  With multiple test values a further check can fail when the last test
+  loss reaches or exceeds the best loss times one plus the fraction.
+
+`--num-training-tries` defaults to one checked attempt. On each
+`ElboException`, CellBender increments its failure count. If that count
+is still below the limit, it multiplies the current learning rate by
+`--learning-rate-retry-mult` (default 0.2) and retries with checks enabled.
+A checkpoint can restore test history and a saved failure count.
+
+Once the count reaches the limit, CellBender runs the workflow **once
+more** with both checks disabled and no further rate adjustment. Budget
+for possible retraining even with the default of one attempt. The same
+checkpoint and output paths are used. Depending on checkpoint availability
+and the timing of asynchronous saves, it may train again or load saved
+state. It can replace files, write both matrices and metrics, and log
+`Completed` yet exit **1** because the checks failed. With `--train-only`
+the extra run still stops before export.
+
+Protect earlier results and use a separate checkpoint and working directory.
+Check the exit status and full log for failures, rate changes, loads and the
+run without restrictions. Treat files from that run as failed output.
+Review the test history and settings before rerunning in a fresh directory.
+If no test losses were recorded, the final check can instead raise an
+empty-sequence `ValueError` and exit 1 without any retry. A checkpoint may
+already exist. Omit the final limit on short tests without test history.
+
+## Files to inspect
+
+For a fresh single-FPR run with `--output clean.h5`, check the following
+files. Existing files can be overwritten. Skipped steps can leave older files
+in place. Keep working directories private to one invocation at a time.
+
+| File | What to check |
 | --- | --- |
-| `sample_cellbender.h5` | Denoised matrix containing all input droplets and CellBender latent metadata. |
-| `sample_cellbender_filtered.h5` | Denoised matrix restricted to barcodes with cell probability above 0.5. |
-| `sample_cellbender_cell_barcodes.csv` | Plain-text cell barcode list. |
-| `sample_cellbender_report.html` | Static upstream QC report with plots and recommendations. |
-| `sample_cellbender.pdf` | Compact inference summary plots. |
-| `sample_cellbender.log` | Detailed run log and inferred priors. |
-| `sample_cellbender_metrics.csv` | Machine-readable run metrics. |
-| `sample_cellbender_posterior.h5` | Full posterior noise-count information from a newly computed posterior. |
-| `ckpt.tar.gz` | Model, optimizer, workflow identity, and posterior checkpoint. |
+| `clean.h5` | Denoised counts over the input droplets and features, plus analyzed droplet metadata. |
+| `clean_filtered.h5` | Denoised counts for called cells. Match barcodes by name when comparing rows. |
+| `clean_cell_barcodes.csv` | Barcode set called above probability 0.5. |
+| `clean_metrics.csv` | Counts, FPR and cell totals for this run. Compare to the H5 contents. |
+| `clean.log` | Command, priors, checkpoint status, warnings and final status. |
+| `clean.pdf`, `clean_report.html` | Inference plots and static QC report. `--no-report` skips HTML. |
+| `clean_posterior.parquet` | Fresh noise probabilities. The older `_posterior.h5` name in the usage guide is obsolete. |
+| `clean_posterior_latents.csv.gz`, `clean_posterior_global_latents.json` | Barcode-specific latent values and global latent values when available. |
+| `ckpt.tar.gz` | Default checkpoint in the working directory. A fresh completed run can add the posterior to the training state. |
 
-When an existing checkpoint already contains the posterior, a re-export can
-reuse it without writing a second output-stem-specific posterior sidecar. Keep
-the report and main H5 for routine use; keep the checkpoint when you may change
-FPR or continue training. Checkpoints can be large.
+Multiple FPR values add `_FPR_<value>` to matrix, metrics and HTML stems.
+For example, `--fpr 0.01 0.05` can create `clean_FPR_0.01.h5` and
+`clean_FPR_0.05.h5` while sharing the log, barcode list and PDF. A re-export
+from a saved posterior can write `posterior.parquet` and
+`posterior_latents.csv.gz` in the working directory instead of a new
+stem-specific posterior. Reserve those names, `tmp.report*`, temporary
+Parquet files and the selected checkpoint path. Never point output at an
+input. A failed or interrupted run can leave partial results or remove
+existing output files.
 
-## Resources, GPU, and Platform
+Review individual files even after a successful exit. If a directory blocks
+`clean.h5`, `remove-background` can log `Failed to write full streaming H5`,
+exit 0 and still write a filtered matrix and misleading metrics. In the short
+test the filtered matrix contained 26,294 counts. The CSV reported
+`total_output_counts` of 0, `total_counts_removed` of 27,330 and
+`fraction_counts_removed` of 1. Discard those metrics. Rerun in a fresh
+writable directory and verify both H5 files and their count totals.
 
-CellBender is designed for GPU use, but CPU mode is functional and useful for
-small jobs. Production runs can be compute-, memory-, and disk-intensive;
-requirements scale with droplets, genes, posterior batch size, model, and
-epochs. Upstream commonly recommends about 150 epochs and no more than roughly
-300, with convergence judged from the PDF/report rather than assumed.
+Reports and metrics have their own error handling. Validate both matrices,
+raw versus denoised count bounds, cell identities, metrics, PDF readability
+and embedded plots. Inspect HTML for
+notebook tracebacks. Review priors, convergence and biological signals before
+using results. Software tests cannot establish biological accuracy.
 
-Native arm64 is CPU-only. The amd64 image contains CUDA user-space libraries,
-but a working GPU still depends on a compatible NVIDIA host driver and Docker,
-Podman, or Apptainer integration. Local native-arm64 validation covers the full
-CPU path. The amd64 image passes build, dependency, identity, help, provenance,
-and seven-format checks under QEMU; native-amd64 full inference/report execution
-and NVIDIA hardware remain CI or post-publication verification boundaries.
+### Checking the training split
 
-## Visualization and Boundaries
+In both the full and filtered H5 files, `remove-background` writes about
+0.1 to `/metadata/fraction_data_used_for_testing` from the default training
+fraction. In the short test, `--training-fraction 1` left no test barcodes.
+At 0.8 the test set contained 14 of 80 analyzed barcodes and 9 of 40 empty
+droplets. Both runs still reported 0.1. Save the command and verify the
+random split in the trusted checkpoint for that run. In
+`*_train.loaderstate.npz` and `*_test.loaderstate.npz`, count the entries in
+`original_cell_indices` and `original_empty_indices` separately. Compare each
+test count with its train plus test count. The realized proportions can
+differ from one minus the requested training fraction.
 
-CellBender has no interactive GUI, GUI companion, plugin UI, or long-running
-web service. `*_report.html` and `*.pdf` are static artifacts generated after a
-CLI run. Open them with a normal browser or PDF viewer on the host; there is no
-port, noVNC, SSH, readiness, or Ctrl-C service lifecycle to manage.
+On this 120-droplet sample, `--training-fraction 0.7` left too few cells in
+the first encoder minibatch and the command exited 1 without an H5 output.
+This result sets no general minimum. Keep the example settings for this
+test and check the log, exit status and both matrices before using results.
 
-The HTML embeds the scientific plots and remains useful offline. The upstream
-nbconvert shell may also reference RequireJS, MathJax, and the upstream GitHub
-page; those optional remote resources are not needed to run inference and may
-be unavailable under a strict offline browser policy.
+### Interpreting the metrics
 
-Upstream `v0.4.0` advertises `naive`, `simple`, `ambient`, `swapping`, and
-`full` model choices. Packaging does not remove them. The default `full` path
-is the release-qualified path. On a fresh run, the `naive` path reaches an
-upstream assertion because it skips training before requiring a checkpoint,
-and the `simple` path reaches an upstream missing `empty_UMI_threshold`
-attribute after empty-droplet exclusion. These are reproducible upstream
-`v0.4.0` behavior, not missing container dependencies; use `full` unless you
-have validated another model for your dataset and upstream version.
+With the default MCKP estimator, `total_raw_counts` in the metrics CSV can
+sum only the called cells. CellBender zeros the other rows **in memory**
+when forming the target for noise removal, before computing the metrics.
+This affects the denominator for `fraction_counts_removed` and the value
+of `total_counts_removed`. The total in the input file remains unchanged
+when separate output paths are used.
 
-CellBender is a preprocessing tool, not a substitute for cell/sample QC,
-doublet detection, downstream normalization, biological interpretation, or
-clinical validation. Review the log, inferred priors, cell probabilities,
-training convergence, report warnings, and before/after biological signals.
+For example, a synthetic matrix with 120 barcodes had 34,394 input counts.
+The 80 analyzed barcodes had 31,901 counts. The 20 called cells had 27,330,
+the value reported as `total_raw_counts`. MCKP retained 26,294 counts, so
+the metrics counted 1,036 removed from cells. Comparing the input and full
+output across all droplets gives a difference of 8,100. MAP used 34,394
+as its raw total on the same input. For an all-droplet
+comparison, independently sum the preserved raw matrix and the full output.
+To reproduce the cell-specific calculation, select the raw rows named in
+`clean_cell_barcodes.csv`. Match by barcode, check the H5 and CSV totals
+and retain the exact estimator and FPR with your results.
 
-## Troubleshooting
+The same MCKP step can make `/droplet_latents/background_fraction` in the
+full H5 read zero for analyzed barcodes that were not called as cells.
+Match `barcode_indices_for_latents` to the full matrix barcodes, then look
+up each barcode in the untouched input. Using the two row totals, recompute
+`(raw - output) / (raw + 0.001)`. At index 45, all 85 counts disappeared,
+giving about 0.999988 despite the recorded zero. All 60 analyzed non-cell
+rows showed this discrepancy. The 20 called cells, the filtered matrix and
+the MAP control agreed with the calculation on this sample.
 
-- CUDA errors: confirm native Linux amd64, compatible NVIDIA drivers and
-  backend integration, set `TAFFISH_CELLBENDER_GPU=1`, and include `--cuda`.
-  Otherwise omit `--cuda` and set `TAFFISH_CELLBENDER_GPU=0`.
-- Implausible cell calls: inspect the UMI curve and report, then consider
-  explicit `--expected-cells` and `--total-droplets-included` values.
-- Non-converged ELBO: inspect the PDF/report before increasing epochs; upstream
-  suggests lowering learning rate for unstable dips and avoiding overtraining.
-- Checkpoint mismatch: keep input and training-defining parameters consistent;
-  do not reflexively bypass the workflow hash with `--force-use-checkpoint`.
-- Loom input errors outside this image often indicate missing `loompy`; this
-  package is already included here and checked by the format smoke.
+## Compatibility and limitations
 
-## Testing
+- The 0.5.0 parser removed `--posterior-regularization` and `--alpha`.
+  Update old command lines before rerunning. It still offers the five models
+  `full`, `ambient`, `swapping`, `naive` and `simple`. Fresh `naive` skips
+  training but then requires a checkpoint. Fresh `simple` can access the
+  missing `empty_UMI_threshold` attribute. Prefer `full`. The training-only
+  option explicitly rejects `naive`.
+- The full H5 keeps every barcode but zeros rows outside the cell calls.
+  The row mask also applies with `--ignore-features`. Compare ignored features
+  within called cells. Read the raw matrix for original counts outside them.
+- Use numeric FPRs from 0 inclusive to 1 exclusive. The upstream parser
+  also allows the word `cohort`, which can fail during MCKP estimation.
+  The command help describes numeric 0 for the cohort use case. Use `--q` with
+  `--estimator cdf`. Changing FPR alone need not change a non-MCKP estimate.
+- The HTML embeds plots. Its template may reference RequireJS and MathJax
+  on external CDNs and link to GitHub. Viewing it in a connected browser can
+  contact those sites. Open it offline when external requests are unwanted.
+  No hosted service, desktop GUI or port is needed.
+- The upstream CLI is the only installed CellBender console entry point.
+  WDL files are included as documentation. Cromwell, Terra, cloud credentials,
+  `gsutil`, Cell Ranger, Seurat and Scanpy remain external. Developer tests,
+  documentation builders and simulation extras are outside this CLI package.
 
-Independent, fresh-container offline smoke modes cover exact source/runtime
-identity, dependency consistency, all seven advertised input families, real
-default `full`-model inference, checkpoint reuse with a changed FPR, all nine
-fresh-run output classes, and static HTML/PDF report generation. Build-time
-checks intentionally use only stable identity/import/help/linkage assertions so
-arm64 QEMU builds do not execute expensive training or report rendering.
+## Runtime and platforms
 
-The tests establish packaging and representative execution, not scientific
-accuracy, convergence, GPU performance, or production-scale resource use on a
-real biological dataset.
+| Native Linux image | Backends | Device support |
+| --- | --- | --- |
+| `linux/amd64` | Docker, Podman, Apptainer | CPU and optional NVIDIA passthrough with CUDA-enabled PyTorch |
+| `linux/arm64` | Docker, Podman | CPU PyTorch |
 
-## License and Citation
+Use `TAFFISH_CONTAINER_BACKEND=docker`, `podman` or `apptainer` to select
+the backend. On native Linux x86_64 the default `TAFFISH_CELLBENDER_GPU=auto`
+looks for NVIDIA host markers and may request a device even for CPU work.
+Use `TAFFISH_CELLBENDER_GPU=0` and omit `--cuda` to force CPU. On a
+suitable Linux amd64 system, request the device and enable CUDA together.
 
-TAFFISH app packaging is Apache-2.0. Upstream CellBender source and bundled
-documentation remain BSD-3-Clause; both license texts are retained in the
-image.
+```sh
+TAFFISH_CELLBENDER_GPU=1 taf-cellbender cellbender remove-background \
+  --cuda --input raw.h5 --output clean.h5
+```
 
-Cite Fleming et al., “Unsupervised removal of systematic background noise from
-droplet-based single-cell experiments using CellBender,” *Nature Methods*
-20:1323–1335 (2023), DOI
-[`10.1038/s41592-023-01943-7`](https://doi.org/10.1038/s41592-023-01943-7),
-PMID [`37550580`](https://pubmed.ncbi.nlm.nih.gov/37550580/).
+This requires compatible host drivers and backend configuration for Docker
+`--gpus all`, Podman `--device nvidia.com/gpu=all` or Apptainer `--nv`.
+The CPU tests do not establish hardware acceleration or production capacity.
 
-Detailed upstream documentation:
-<https://cellbender.readthedocs.io/en/latest/usage/index.html>.
+## Provenance and tests
+
+The source archive is tied to upstream commit
+[`ed6dd31`](https://github.com/broadinstitute/CellBender/commit/ed6dd31d7b1c32263858d0d092d47d6074a04fa1).
+The builder checks the archive and constraints, then supplies local tag
+metadata for the original setuptools versioning backend. No upstream code
+is patched. Python 3.12.13, PyTorch 2.13.0, Pyro 1.9.1, DuckDB 1.4.4,
+PyArrow 23.0.1, AnnData 0.13.2, PyTables 3.11.1 and Jupyter/nbconvert
+are included. Loompy 3.0.8 supplies the Loom reader. The Pandas 2.3.3
+constraint retains the previous report-compatible environment.
+
+Find `SOURCE`, installation freeze, constraints, upstream documentation,
+WDL files and licenses under `/opt/cellbender/share/doc/cellbender/`.
+The offline smoke checks entry points, package versions, seven input families,
+default MCKP inference, checkpoint reuse with a changed FPR, MAP, H5 outputs,
+Parquet and static reports on small synthetic counts.
+
+## License and citation
+
+The TAFFISH packaging is Apache-2.0. CellBender and its documentation are
+BSD-3-Clause. Runtime dependencies retain their own licenses. Cite Fleming
+et al., [Unsupervised removal of systematic background noise from droplet-based
+single-cell experiments using CellBender](https://doi.org/10.1038/s41592-023-01943-7),
+*Nature Methods* 20, 1323–1335 (2023), [PMID 37550580](https://pubmed.ncbi.nlm.nih.gov/37550580/).
+
+See the [versioned usage guide](https://github.com/broadinstitute/CellBender/blob/v0.5.0/docs/source/usage/index.rst)
+and use the installed command help for the 0.5.0 options.

@@ -1,6 +1,0 @@
-{
-  "artifact": "taf-cellbender-v0.4.0-r1",
-  "schema": "taffish.build/v1",
-  "source_sha256": "43c5b933bf7592775b14e517dcfaacbab4646aa1b44ab8587a07c25e4bae92ca",
-  "wrapper_sha256": "7485aefcb489d4e53f6cbb08bb1a213e6c749e40beb6917f854b5a9760f3b776"
-}

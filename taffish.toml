@@ -1,7 +1,7 @@
 [package]
 name = "cellbender"
 kind = "tool"
-version = "0.4.0"
+version = "0.5.0"
 release = 1
 license = "Apache-2.0"
 main = "src/main.taf"
@@ -17,7 +17,7 @@ pipe = true
 command_mode = true
 
 [container]
-image = "ghcr.io/taffish/cellbender:0.4.0-r1"
+image = "ghcr.io/taffish/cellbender:0.5.0-r1"
 dockerfile = "docker/Dockerfile"
 build_platforms = "linux/amd64,linux/arm64"
 
@@ -25,7 +25,7 @@ build_platforms = "linux/amd64,linux/arm64"
 domain = "bio"
 categories = ["single-cell", "scRNA-seq", "ambient-rna", "quality-control", "machine-learning"]
 keywords = ["CellBender", "remove-background", "ambient RNA", "droplet", "scRNA-seq", "snRNA-seq", "CITE-seq", "10x Genomics", "AnnData", "Loom", "Pyro", "PyTorch", "CUDA", "HTML report"]
-description = "CellBender 0.4.0 runtime for CPU or NVIDIA-accelerated removal of ambient background counts from raw droplet-based single-cell matrices, with denoised matrices, checkpoints, metrics, plots, and HTML QC reports."
+description = "CellBender 0.5.0 runtime for CPU or NVIDIA-accelerated removal of ambient background counts from raw droplet-based single-cell matrices, with denoised matrices, checkpoints, metrics, plots, and HTML QC reports."
 
 [upstream]
 name = "CellBender"
@@ -33,11 +33,11 @@ type = "github"
 repo = "broadinstitute/CellBender"
 homepage = "https://cellbender.readthedocs.io/"
 repository = "https://github.com/broadinstitute/CellBender"
-manual = "https://github.com/broadinstitute/CellBender/blob/v0.4.0/docs/source/usage/index.rst"
-release_url = "https://github.com/broadinstitute/CellBender/releases/tag/v0.4.0"
-downloads = "https://github.com/broadinstitute/CellBender/archive/refs/tags/v0.4.0.tar.gz"
-version = "0.4.0"
-commit = "18263f4fe744fe5821962e2ededa09a732e3993c"
+manual = "https://github.com/broadinstitute/CellBender/blob/v0.5.0/docs/source/usage/index.rst"
+release_url = "https://github.com/broadinstitute/CellBender/releases/tag/v0.5.0"
+downloads = "https://github.com/broadinstitute/CellBender/archive/refs/tags/v0.5.0.tar.gz"
+version = "0.5.0"
+commit = "ed6dd31d7b1c32263858d0d092d47d6074a04fa1"
 license = "BSD-3-Clause"
 description = "Deep generative removal of systematic background noise from droplet-based single-cell count matrices."
 citation = "Fleming SJ, Chaffin MD, Arduini A, et al. Unsupervised removal of systematic background noise from droplet-based single-cell experiments using CellBender. Nature Methods. 2023;20:1323-1335."
@@ -50,4 +50,4 @@ strip_prefix = "v"
 backend = "docker"
 timeout = 1800
 exist = ["cellbender", "python", "python3", "pip", "jupyter", "jupyter-nbconvert", "ldd"]
-test = ["python -m pip check && python /opt/cellbender/share/testdata/cellbender-smoke.py identity | grep -Fx 'cellbender=0.4.0' >/dev/null && cellbender --version | grep -Fx '0.4.0' >/dev/null && cellbender --help | grep -F 'remove-background' >/dev/null && cellbender remove-background --help | grep -F -- '--total-droplets-included' >/dev/null && grep -Fx 'source_sha256=4e25735f04047fffee68e7082c0471f89ffe0ac28a9f2a90481098503e07b40a' /opt/cellbender/share/doc/cellbender/SOURCE >/dev/null && grep -Fx 'constraints_sha256=ae2b480b2844b61028b23f95c33de922f7f543e7f0cd6483f37431ce03e9759b' /opt/cellbender/share/doc/cellbender/SOURCE >/dev/null", "python /opt/cellbender/share/testdata/cellbender-smoke.py formats | grep -Fx 'formats=cellranger-h5,cellranger-mtx,dropseq-dge,bd-rhapsody,h5ad,npz,loom' >/dev/null", "python /opt/cellbender/share/testdata/cellbender-smoke.py inference | grep -F '\"mode\": \"full\"' >/dev/null", "python /opt/cellbender/share/testdata/cellbender-smoke.py checkpoint | grep -F '\"checkpoint_reused\": true' >/dev/null", "python /opt/cellbender/share/testdata/cellbender-smoke.py report | grep -F '\"report_bytes\":' >/dev/null"]
+test = ["python -m pip check && result=$(python /opt/cellbender/share/testdata/cellbender-smoke.py identity) && printf \"%s\\n\" \"$result\" | grep -Fx 'cellbender=0.5.0' >/dev/null && result=$(cellbender --version) && printf \"%s\\n\" \"$result\" | grep -Fx '0.5.0' >/dev/null && result=$(cellbender --help) && printf \"%s\\n\" \"$result\" | grep -F 'remove-background' >/dev/null && result=$(cellbender remove-background --help) && printf \"%s\\n\" \"$result\" | grep -F -- '--total-droplets-included' >/dev/null && grep -Fx 'source_sha256=c8a720bd9db0ea32bdeb7b164f936e2505f1b591189f32a4bc358fb39d5db358' /opt/cellbender/share/doc/cellbender/SOURCE >/dev/null && grep -Fx 'constraints_sha256=b9cb2d3454717c72077606214146d9cee7329abcb8ab5df1d5093d1f804e2264' /opt/cellbender/share/doc/cellbender/SOURCE >/dev/null", "result=$(python /opt/cellbender/share/testdata/cellbender-smoke.py formats) && printf \"%s\\n\" \"$result\" | grep -Fx 'formats=cellranger-h5,cellranger-mtx,dropseq-dge,bd-rhapsody,h5ad,npz,loom' >/dev/null", "result=$(python /opt/cellbender/share/testdata/cellbender-smoke.py inference) && printf \"%s\\n\" \"$result\" | grep -F '\"mode\": \"full\"' >/dev/null", "result=$(python /opt/cellbender/share/testdata/cellbender-smoke.py checkpoint) && printf \"%s\\n\" \"$result\" | grep -F '\"checkpoint_reused\": true' >/dev/null", "result=$(python /opt/cellbender/share/testdata/cellbender-smoke.py report) && printf \"%s\\n\" \"$result\" | grep -F '\"report_bytes\":' >/dev/null"]

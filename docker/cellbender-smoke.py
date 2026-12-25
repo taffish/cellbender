@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 
+import duckdb
+import pyarrow.parquet as pq
 import anndata
 import loompy
 import numpy as np
@@ -25,7 +27,7 @@ import torch
 from cellbender.remove_background.data.io import load_data, write_matrix_to_cellranger_h5
 
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SOURCE = Path("/opt/cellbender/share/doc/cellbender/SOURCE")
 
 
@@ -78,11 +80,15 @@ def smoke_identity() -> None:
     assert metadata.version("torch").startswith("2.13.0")
     assert metadata.version("pyro-ppl") == "1.9.1"
     assert metadata.version("loompy") == "3.0.8"
+    assert metadata.version("duckdb") == "1.4.4"
+    assert metadata.version("pyarrow") == "23.0.1"
+    with duckdb.connect() as connection:
+        assert connection.execute("select sum(i) from range(3) t(i)").fetchone() == (3,)
     assert SOURCE.is_file()
     source = SOURCE.read_text(encoding="utf-8")
-    assert "upstream_tag=v0.4.0" in source
-    assert "upstream_commit=18263f4fe744fe5821962e2ededa09a732e3993c" in source
-    assert "source_sha256=4e25735f04047fffee68e7082c0471f89ffe0ac28a9f2a90481098503e07b40a" in source
+    assert "upstream_tag=v0.5.0" in source
+    assert "upstream_commit=ed6dd31d7b1c32263858d0d092d47d6074a04fa1" in source
+    assert "source_sha256=c8a720bd9db0ea32bdeb7b164f936e2505f1b591189f32a4bc358fb39d5db358" in source
     if os.uname().machine == "x86_64":
         assert torch.version.cuda is not None, torch.__version__
         assert "torch_runtime=2.13.0+cu130" in source
@@ -166,6 +172,7 @@ def run_remove_background(
     output_stem: str = "out",
     fpr: str = "0.01",
     expect_new_posterior: bool = True,
+    estimator: str | None = "map",
 ) -> Path:
     input_file = root / "raw.h5"
     output_file = root / f"{output_stem}.h5"
@@ -197,8 +204,7 @@ def run_remove_background(
         "16",
         "--posterior-batch-size",
         "32",
-        "--estimator",
-        "map",
+        *(["--estimator", estimator] if estimator else []),
         "--cpu-threads",
         "1",
         "--fpr",
@@ -212,12 +218,12 @@ def run_remove_background(
         text=True,
         timeout=900,
         check=False,
-        env={**os.environ, "JUPYTER_PLATFORM_DIRS": "1"},
+        env={**os.environ, "HOME": str(root), "JUPYTER_PLATFORM_DIRS": "1"},
     )
     (root / "console.log").write_text(completed.stdout, encoding="utf-8")
     if completed.returncode != 0:
         print(completed.stdout, file=sys.stderr)
-        raise AssertionError(f"cellbender returned {completed.returncode}")
+        sys.exit(completed.returncode)
     required = [
         output_file,
         root / f"{output_stem}_filtered.h5",
@@ -229,7 +235,13 @@ def run_remove_background(
         checkpoint,
     ]
     if expect_new_posterior:
-        required.append(root / f"{output_stem}_posterior.h5")
+        posterior = root / f"{output_stem}_posterior.parquet"
+        required.extend([posterior, root / f"{output_stem}_posterior_latents.csv.gz"])
+    else:
+        posterior = root / "posterior.parquet"
+        required.extend([posterior, root / "posterior_latents.csv.gz"])
+    parquet = pq.read_table(posterior)
+    assert parquet.num_rows > 0 and set(parquet.column_names) == {"gene_id", "cell_id", "c", "log_prob"}
     for path in required:
         assert path.is_file() and path.stat().st_size > 0, path
     report = (root / f"{output_stem}_report.html").read_text(encoding="utf-8", errors="replace")
@@ -237,9 +249,15 @@ def run_remove_background(
     assert "Traceback (most recent call last)" not in report
     assert 'class="ansi-red-fg"' not in report
     with tables.open_file(output_file, "r") as handle:
+        assert tuple(handle.root.matrix.shape[:]) == (240, 120)
+        assert np.all(handle.root.matrix.data[:] >= 0)
         assert hasattr(handle.root, "matrix")
         assert hasattr(handle.root, "droplet_latents")
         assert hasattr(handle.root.droplet_latents, "cell_probability")
+    with tables.open_file(root / f"{output_stem}_filtered.h5", "r") as filtered:
+        assert 0 < filtered.root.matrix.shape[1] <= 120
+        assert filtered.root.matrix.shape[0] == 240
+    assert (root / f"{output_stem}.pdf").read_bytes().startswith(b"%PDF-")
     assert "Completed remove-background." in (root / f"{output_stem}.log").read_text(encoding="utf-8")
     return output_file
 
@@ -257,7 +275,7 @@ def smoke_checkpoint() -> None:
             expect_new_posterior=False,
         )
         log = (root / "second.log").read_text(encoding="utf-8")
-        assert "Loaded checkpoint" in log or "checkpoint loaded" in log.lower()
+        assert "Checkpoint loaded successfully." in log
         print(
             json.dumps(
                 {"checkpoint_reused": True, "first_bytes": first.stat().st_size, "second_bytes": second.stat().st_size},
@@ -269,10 +287,10 @@ def smoke_checkpoint() -> None:
 def smoke_inference() -> None:
     with tempfile.TemporaryDirectory(prefix="cellbender-inference-") as tmp:
         root = Path(tmp)
-        output = run_remove_background(root, model="full", epochs=2)
+        output = run_remove_background(root, model="full", epochs=2, estimator=None)
         log = (root / "out.log").read_text(encoding="utf-8")
-        assert "Running inference" in log or "Training" in log
-        assert "CellBender 0.4.0" in log
+        assert "Running inference" in log and "using mckp estimator" in log
+        assert "CellBender 0.5.0" in log
         print(json.dumps({"mode": "full", "epochs": 2, "output_bytes": output.stat().st_size}, sort_keys=True))
 
 
@@ -282,7 +300,7 @@ def smoke_report() -> None:
         run_remove_background(root, model="full", epochs=1)
         report = (root / "out_report.html").read_text(encoding="utf-8", errors="replace")
         assert "<title>CellBender: out</title>" in report
-        assert "CellBender version 0.4.0" in report
+        assert "CellBender version 0.5.0" in report
         assert "Loaded dataset" in report
         assert "Traceback (most recent call last)" not in report
         assert 'class="ansi-red-fg"' not in report

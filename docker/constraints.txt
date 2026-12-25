@@ -1,6 +1,7 @@
 anndata==0.13.2
 click==8.4.2
 dill==0.4.1
+duckdb==1.4.4
 ipykernel==7.3.0
 ipython==9.16.1
 loompy==3.0.8
@@ -8,10 +9,11 @@ lxml-html-clean==0.4.5
 matplotlib==3.11.1
 nbconvert==7.17.1
 numba==0.67.0
-numpy==2.5.2
 numpy-groupies==0.11.3
+numpy==2.5.2
 pandas==2.3.3
 psutil==7.2.2
+pyarrow==23.0.1
 pyro-ppl==1.9.1
 scipy==1.18.0
 tables==3.11.1

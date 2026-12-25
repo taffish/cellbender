@@ -1,13 +1,13 @@
-ARG PYTHON_IMAGE=python:3.12.13-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2
 
 FROM ${PYTHON_IMAGE} AS builder
 
 ARG TARGETARCH
-ARG CELLBENDER_VERSION=0.4.0
-ARG CELLBENDER_COMMIT=18263f4fe744fe5821962e2ededa09a732e3993c
-ARG CELLBENDER_SOURCE_URL=https://github.com/broadinstitute/CellBender/archive/refs/tags/v0.4.0.tar.gz
-ARG CELLBENDER_SOURCE_SHA256=4e25735f04047fffee68e7082c0471f89ffe0ac28a9f2a90481098503e07b40a
-ARG CELLBENDER_CONSTRAINTS_SHA256=ae2b480b2844b61028b23f95c33de922f7f543e7f0cd6483f37431ce03e9759b
+ARG CELLBENDER_VERSION=0.5.0
+ARG CELLBENDER_COMMIT=ed6dd31d7b1c32263858d0d092d47d6074a04fa1
+ARG CELLBENDER_SOURCE_URL=https://github.com/broadinstitute/CellBender/archive/refs/tags/v0.5.0.tar.gz
+ARG CELLBENDER_SOURCE_SHA256=c8a720bd9db0ea32bdeb7b164f936e2505f1b591189f32a4bc358fb39d5db358
+ARG CELLBENDER_CONSTRAINTS_SHA256=b9cb2d3454717c72077606214146d9cee7329abcb8ab5df1d5093d1f804e2264
 ARG PYTORCH_CPU_INDEX_URL=https://download.pytorch.org/whl/cpu
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -20,8 +20,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/cellbender/bin:${PATH}
 
+# Keep the tag archive and constraints checks fail-closed. On upstream drift,
+# compare against the recorded commit before changing either digest. The wheel
+# indexes resolve transitive versions at build time. Compare the recorded freeze
+# and repeat the offline tests if a wheel or repository changes.
 COPY docker/constraints.txt /tmp/cellbender-constraints.txt
 
+# Use the configured Debian repositories with signed indices. If a package
+# disappears, verify its replacement and recheck linkage on both architectures.
 RUN set -eux; \
     apt-get -o Acquire::Retries=5 update; \
     apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
@@ -41,10 +47,10 @@ RUN set -eux; \
     git config user.name 'TAFFISH reproducible builder'; \
     git config user.email 'noreply@taffish.com'; \
     git add -A; \
-    GIT_AUTHOR_DATE='2026-08-15T02:44:03Z' \
-      GIT_COMMITTER_DATE='2026-08-15T02:44:03Z' \
-      git commit -q -m 'CellBender v0.4.0 source archive'; \
-    git tag v0.4.0; \
+    GIT_AUTHOR_DATE='2026-12-22T03:32:07Z' \
+      GIT_COMMITTER_DATE='2026-12-22T03:32:07Z' \
+      git commit -q -m 'CellBender v0.5.0 source archive'; \
+    git tag v0.5.0; \
     python -m venv /opt/cellbender; \
     python -m pip install \
         'pip==26.2.1' \
@@ -133,6 +139,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LD_LIBRARY_PATH=/opt/cellbender/lib/python3.12/site-packages/triton/_C \
     PATH=/opt/cellbender/bin:${PATH}
 
+# Use the configured Debian repositories with signed indices. If a package
+# disappears, verify its replacement and recheck linkage on both architectures.
 RUN set -eux; \
     apt-get -o Acquire::Retries=5 update; \
     apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
@@ -153,7 +161,7 @@ RUN set -eux; \
         > /etc/profile.d/cellbender.sh; \
     chmod 0644 /etc/profile.d/cellbender.sh; \
     sh -lc 'test "$(command -v cellbender)" = /opt/cellbender/bin/cellbender; test "$(command -v python)" = /opt/cellbender/bin/python'; \
-    cellbender --version | grep -Fx '0.4.0' >/dev/null; \
+    cellbender --version | grep -Fx '0.5.0' >/dev/null; \
     python /opt/cellbender/share/testdata/cellbender-smoke.py identity; \
     python -m pip check; \
     : > /tmp/cellbender-ldd.txt; \
@@ -163,12 +171,12 @@ RUN set -eux; \
         | grep -Fv 'libcuda.so.1 => not found'; then exit 1; fi; \
     rm -rf /tmp/cellbender-ldd.txt /tmp/matplotlib /tmp/numba-cache
 
-WORKDIR /root
+WORKDIR /tmp
 
 ENV TAFFISH_ENV=TAFFISH \
     TAFFISH_NAME=cellbender
 
 LABEL org.opencontainers.image.title="TAFFISH CellBender" \
-      org.opencontainers.image.description="CellBender 0.4.0 ambient RNA removal runtime" \
+      org.opencontainers.image.description="CellBender 0.5.0 ambient RNA removal runtime" \
       org.opencontainers.image.source="https://github.com/taffish/cellbender" \
       org.opencontainers.image.licenses="Apache-2.0"
