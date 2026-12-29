@@ -1,15 +1,39 @@
-# CellBender for TAFFISH
+# CellBender
 
-`taf-cellbender` 0.5.0-r1 runs the original
-[CellBender v0.5.0](https://github.com/broadinstitute/CellBender/releases/tag/v0.5.0)
-`remove-background` command. It estimates and removes ambient RNA and
-barcode-swapping background from unfiltered droplet count matrices. Start with
-a copy of the raw data and a new writable directory for each sample.
-Use separate output names and keep a backup of any checkpoint you need.
+CellBender removes background counts from raw droplet-based single-cell matrices and produces a denoised matrix and quality report.
 
-## Installation and command mode
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-With TAFFISH 0.13.0, once this release is in the index, run
+**TAFFISH Tool** · `cellbender` · `0.5.0-r1` · [Upstream](https://cellbender.readthedocs.io/) · [TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/)
+
+**[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
+
+## Installation
+
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+
+Container platforms: `linux/amd64`, `linux/arm64`.
+
+```sh
+taf update
+taf install cellbender 0.5.0-r1
+```
+
+## Quick Start
+
+Use an unfiltered Cell Ranger matrix `raw.h5` containing cells and empty droplets. Work in a fresh directory to avoid reusing a checkpoint or overwriting outputs.
+
+```sh
+taf-cellbender-v0.5.0-r1 cellbender remove-background --input raw.h5 --output clean.h5
+```
+
+Verify that `clean.h5` contains denoised counts and `clean_filtered.h5` contains the called cells. A checkpoint alone is not a finished result.
+
+## Usage
+
+### Installation and command mode
+
+With TAFFISH 0.13.0, run
 
 ```sh
 taf update
@@ -42,7 +66,7 @@ one value, pass literal quotes through the outer shell, as in
 `--exclude-feature-types '"Antibody Capture"'`. Quoting only once in the
 outer shell loses those quotes before compilation.
 
-## Run on CPU
+### Run on CPU
 
 Place the input under the working directory or another path visible inside
 the container. Prefer relative paths. The launcher normally mounts the
@@ -82,7 +106,8 @@ taf-cellbender cellbender remove-background --input raw.h5 --output clean.h5 \
   --epochs 2 --z-dim 4 --z-layers 16 --posterior-batch-size 32 --cpu-threads 1
 ```
 
-## Training, memory and reuse
+<details>
+<summary>Training, memory and reuse</summary>
 
 With `--train-only`, a successful training run normally writes the log and
 checkpoint, then exits before estimating the posterior or writing matrices.
@@ -137,7 +162,7 @@ taf-cellbender cellbender remove-background --input raw.h5 --output again.h5 \
   check. Never assume compatibility with an earlier release or a different
   device. Prefer rerunning from the preserved raw matrix when uncertain.
 
-### ELBO checks and retries
+#### ELBO checks and retries
 
 For `remove-background`, either optional test ELBO limit can raise
 `ElboException`. Both are off by default.
@@ -175,7 +200,43 @@ If no test losses were recorded, the final check can instead raise an
 empty-sequence `ValueError` and exit 1 without any retry. A checkpoint may
 already exist. Omit the final limit on short tests without test history.
 
-## Files to inspect
+</details>
+
+### Compatibility and limitations
+
+- The 0.5.0 parser removed `--posterior-regularization` and `--alpha`.
+  Update old command lines before rerunning. It still offers the five models
+  `full`, `ambient`, `swapping`, `naive` and `simple`. Fresh `naive` skips
+  training but then requires a checkpoint. Fresh `simple` can access the
+  missing `empty_UMI_threshold` attribute. Prefer `full`. The training-only
+  option explicitly rejects `naive`.
+- The full H5 keeps every barcode but zeros rows outside the cell calls.
+  The row mask also applies with `--ignore-features`. Compare ignored features
+  within called cells. Read the raw matrix for original counts outside them.
+- Use numeric FPRs from 0 inclusive to 1 exclusive. The upstream parser
+  also allows the word `cohort`, which can fail during MCKP estimation.
+  The command help describes numeric 0 for the cohort use case. Use `--q` with
+  `--estimator cdf`. Changing FPR alone need not change a non-MCKP estimate.
+- The HTML embeds plots. Its template may reference RequireJS and MathJax
+  on external CDNs and link to GitHub. Viewing it in a connected browser can
+  contact those sites. Open it offline when external requests are unwanted.
+  No hosted service, desktop GUI or port is needed.
+- The upstream CLI is the only installed CellBender console entry point.
+  WDL files are included as documentation. Cromwell, Terra, cloud credentials,
+  `gsutil`, Cell Ranger, Seurat and Scanpy remain external. Developer tests,
+  documentation builders and simulation extras are outside this CLI package.
+
+### TAFFISH help
+
+```sh
+taf-cellbender-v0.5.0-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Files to inspect
 
 For a fresh single-FPR run with `--output clean.h5`, check the following
 files. Existing files can be overwritten. Skipped steps can leave older files
@@ -217,7 +278,7 @@ and embedded plots. Inspect HTML for
 notebook tracebacks. Review priors, convergence and biological signals before
 using results. Software tests cannot establish biological accuracy.
 
-### Checking the training split
+#### Checking the training split
 
 In both the full and filtered H5 files, `remove-background` writes about
 0.1 to `/metadata/fraction_data_used_for_testing` from the default training
@@ -235,7 +296,7 @@ the first encoder minibatch and the command exited 1 without an H5 output.
 This result sets no general minimum. Keep the example settings for this
 test and check the log, exit status and both matrices before using results.
 
-### Interpreting the metrics
+#### Interpreting the metrics
 
 With the default MCKP estimator, `total_raw_counts` in the metrics CSV can
 sum only the called cells. CellBender zeros the other rows **in memory**
@@ -264,31 +325,24 @@ giving about 0.999988 despite the recorded zero. All 60 analyzed non-cell
 rows showed this discrepancy. The 20 called cells, the filtered matrix and
 the MAP control agreed with the calculation on this sample.
 
-## Compatibility and limitations
+## Technical Details
 
-- The 0.5.0 parser removed `--posterior-regularization` and `--alpha`.
-  Update old command lines before rerunning. It still offers the five models
-  `full`, `ambient`, `swapping`, `naive` and `simple`. Fresh `naive` skips
-  training but then requires a checkpoint. Fresh `simple` can access the
-  missing `empty_UMI_threshold` attribute. Prefer `full`. The training-only
-  option explicitly rejects `naive`.
-- The full H5 keeps every barcode but zeros rows outside the cell calls.
-  The row mask also applies with `--ignore-features`. Compare ignored features
-  within called cells. Read the raw matrix for original counts outside them.
-- Use numeric FPRs from 0 inclusive to 1 exclusive. The upstream parser
-  also allows the word `cohort`, which can fail during MCKP estimation.
-  The command help describes numeric 0 for the cohort use case. Use `--q` with
-  `--estimator cdf`. Changing FPR alone need not change a non-MCKP estimate.
-- The HTML embeds plots. Its template may reference RequireJS and MathJax
-  on external CDNs and link to GitHub. Viewing it in a connected browser can
-  contact those sites. Open it offline when external requests are unwanted.
-  No hosted service, desktop GUI or port is needed.
-- The upstream CLI is the only installed CellBender console entry point.
-  WDL files are included as documentation. Cromwell, Terra, cloud credentials,
-  `gsutil`, Cell Ranger, Seurat and Scanpy remain external. Developer tests,
-  documentation builders and simulation extras are outside this CLI package.
+Release: [v0.5.0-r1](https://github.com/taffish/cellbender/tree/v0.5.0-r1) · [Package manifest](https://github.com/taffish/cellbender/blob/4dd5e9979bcb72c026fb860441e1893ad943c72c/taffish.toml) · Image: `ghcr.io/taffish/cellbender:0.5.0-r1`
 
-## Runtime and platforms
+<details>
+<summary>Package overview</summary>
+
+`taf-cellbender` 0.5.0-r1 runs the original
+[CellBender v0.5.0](https://github.com/broadinstitute/CellBender/releases/tag/v0.5.0)
+`remove-background` command. It estimates and removes ambient RNA and
+barcode-swapping background from unfiltered droplet count matrices. Start with
+a copy of the raw data and a new writable directory for each sample.
+Use separate output names and keep a backup of any checkpoint you need.
+
+</details>
+
+<details>
+<summary>Runtime and platforms</summary>
 
 | Native Linux image | Backends | Device support |
 | --- | --- | --- |
@@ -310,7 +364,10 @@ This requires compatible host drivers and backend configuration for Docker
 `--gpus all`, Podman `--device nvidia.com/gpu=all` or Apptainer `--nv`.
 The CPU tests do not establish hardware acceleration or production capacity.
 
-## Provenance and tests
+</details>
+
+<details>
+<summary>Provenance and tests</summary>
 
 The source archive is tied to upstream commit
 [`ed6dd31`](https://github.com/broadinstitute/CellBender/commit/ed6dd31d7b1c32263858d0d092d47d6074a04fa1).
@@ -327,7 +384,13 @@ The offline smoke checks entry points, package versions, seven input families,
 default MCKP inference, checkpoint reuse with a changed FPR, MAP, H5 outputs,
 Parquet and static reports on small synthetic counts.
 
-## License and citation
+</details>
+
+## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: BSD-3-Clause.
 
 The TAFFISH packaging is Apache-2.0. CellBender and its documentation are
 BSD-3-Clause. Runtime dependencies retain their own licenses. Cite Fleming
@@ -337,3 +400,7 @@ single-cell experiments using CellBender](https://doi.org/10.1038/s41592-023-019
 
 See the [versioned usage guide](https://github.com/broadinstitute/CellBender/blob/v0.5.0/docs/source/usage/index.rst)
 and use the installed command help for the 0.5.0 options.
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
