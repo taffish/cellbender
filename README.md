@@ -8,6 +8,10 @@ CellBender removes background counts from raw droplet-based single-cell matrices
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+CellBender 0.5.0 provides `cellbender remove-background` for denoising raw droplet count matrices and generating reports. CPU execution is available on amd64 and arm64. CUDA requires Linux amd64 with compatible NVIDIA drivers and container support. Retries can overwrite files.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
