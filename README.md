@@ -2,9 +2,14 @@
 
 CellBender removes background counts from raw droplet-based single-cell matrices and produces a denoised matrix and quality report.
 
-> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+CellBender is developed by the [CellBender project](https://cellbender.readthedocs.io/). [TAFFISH](https://taffish.com) maintains this package and its container images.
 
-**TAFFISH Tool** · `cellbender` · `0.5.0-r1` · [Upstream](https://cellbender.readthedocs.io/) · [TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/)
+> If you find TAFFISH useful in your research, please [cite our paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `cellbender` · `0.5.0-r1`
+
+📖 **Usage guide** — Explore commands and parameters on [TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/).\
+📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/cellbender) and [GHCR](https://github.com/taffish/cellbender/pkgs/container/cellbender).
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
