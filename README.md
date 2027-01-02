@@ -8,7 +8,7 @@ CellBender is developed by the [CellBender project](https://cellbender.readthedo
 
 **TAFFISH Tool** · `cellbender` · `0.5.0-r1`
 
-📖 **Usage guide** — Explore commands and parameters on [TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/).\
+📖 **Usage guide** — See how to install and use this version on [TAFFISH Hub](https://taffish.github.io/en/apps/cellbender/0.5.0-r1/).\
 📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/cellbender) and [GHCR](https://github.com/taffish/cellbender/pkgs/container/cellbender).
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
